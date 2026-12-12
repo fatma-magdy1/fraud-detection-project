@@ -1,0 +1,51 @@
+﻿
+============================================================
+CHECK 8 - TARGET (is_fraud) - TRAIN
+============================================================
+
+dtype                      : int64
+Missing values             : 0
+Unique values              : [0, 1]
+Rows NOT equal to 0 or 1   : 0
+
+--- Class counts ---
+            count  percent
+is_fraud                  
+0         1289169  99.4211
+1            7506   0.5789
+
+--- Fraud per card (cc_num) ---
+Total cards                   : 983
+Cards with at least 1 fraud   : 762 (77.5%)
+Max frauds on a single card   : 19
+Median frauds per fraud card  : 10.0
+
+============================================================
+CHECK 8 - TARGET (is_fraud) - TEST
+============================================================
+
+dtype                      : int64
+Missing values             : 0
+Unique values              : [0, 1]
+Rows NOT equal to 0 or 1   : 0
+
+--- Class counts ---
+           count  percent
+is_fraud                 
+0         553574   99.614
+1           2145    0.386
+
+--- Fraud per card (cc_num) ---
+Total cards                   : 924
+Cards with at least 1 fraud   : 218 (23.6%)
+Max frauds on a single card   : 19
+Median frauds per fraud card  : 10.0
+
+============================================================
+TRAIN vs TEST - CARD OVERLAP
+============================================================
+Cards in Train : 983
+Cards in Test  : 924
+Cards in both  : 908
+Test cards NOT seen in Train: 16
+Test rows belonging to cards seen in Train: 99.97%
