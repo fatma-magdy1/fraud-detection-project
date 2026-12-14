@@ -1,0 +1,57 @@
+const V=h=>{$("#view").innerHTML=h},isB=r=>r.o=="TP"||r.o=="FP";
+const P={};
+P.overview=()=>{const K=D.kpi;
+V(`<h1>Transaction Fraud Overview</h1><div class="sub">${K.start} → ${K.end} · precision ${(K.precision*100).toFixed(1)}% · recall ${(K.recall*100).toFixed(1)}% · threshold ${D.thr}</div>
+<div class="grid k4">${[["Transactions",fm(K.total),"in the test period"],["Blocked",fm(K.blocked),`${fm(K.fp)} false alarms`],["Fraud prevented",usd(K.prevented),`${fm(K.tp)} cases caught`],["Missed fraud",fm(K.fn),`${usd(K.missed)} not detected`]].map(c=>`<div class="card"><div class="l">${c[0]}</div><div class="v">${c[1]}</div><div class="hint">${c[2]}</div></div>`).join("")}</div>
+<div class="grid two"><div class="card"><h3>Transaction risk trend</h3><div class="leg"><span><i style="background:#fbbf24"></i>Blocked by model</span><span><i style="background:#f87171"></i>Actual fraud</span></div><svg id="ch" viewBox="0 0 760 250" width="100%"></svg></div>
+<div class="card"><h3>Priority alerts</h3><div class="hint">Highest-risk blocked transactions</div>${D.rows.filter(isB).slice(0,6).map(r=>`<div class="alert row" onclick="location.hash='#/transactions';window.cur='${r.id}'">${avatar(r.m)}<div style="flex:1"><b>${ICON[r.c]||""} ${r.c}</b> · ${usd(r.a)}<br><span class="hint">${r.m} · ${r.id}</span></div><div class="score ${lvl(r.p)}">${r.p}</div></div>`).join("")}</div></div>`);
+const W=760,H=250,L=40,B=26,T=10,mx=Math.max(...D.hours.blocked,...D.hours.fraud)*1.1,x=i=>L+i*(W-L-10)/23,y=v=>T+(H-T-B)*(1-v/mx);let s="";
+for(let g=0;g<=4;g++){const v=mx*g/4;s+=`<line x1="${L}" x2="${W-10}" y1="${y(v)}" y2="${y(v)}" stroke="#1f2c3a"/><text x="${L-6}" y="${y(v)+4}" fill="#7d8b99" font-size="10" text-anchor="end">${Math.round(v)}</text>`}
+for(let i=0;i<24;i+=4)s+=`<text x="${x(i)}" y="${H-8}" fill="#7d8b99" font-size="10" text-anchor="middle">${String(i).padStart(2,"0")}:00</text>`;
+const ln=(a,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2" points="${a.map((v,i)=>x(i)+","+y(v)).join(" ")}"/>`;
+$("#ch").innerHTML=s+ln(D.hours.blocked,"#fbbf24")+ln(D.hours.fraud,"#f87171")};
+
+P.transactions=()=>{window.cur=window.cur||D.rows[0].id;
+V(`<h1>Transactions</h1><div class="sub">All blocked and missed cases + a sample of 800 approved</div><div class="grid two"><div class="card"><div class="bar"><input id="q" placeholder="Search id, merchant or category"><select id="rk"><option value="all">Risk: all</option><option value="hi">High (80+)</option><option value="md">Elevated</option><option value="lo">Low</option></select><select id="st"><option value="all">Status: all</option><option value="B">Blocked</option><option value="FN">Missed fraud</option><option value="TN">Approved</option></select></div><div class="hint" id="cnt"></div>
+<table><thead><tr><th>Merchant</th><th>Amount</th><th>Risk</th><th>Status</th><th>Time</th></tr></thead><tbody id="tb"></tbody></table></div><div class="card" id="det"></div></div>`);
+const draw=()=>{const q=$("#q").value.toLowerCase(),rk=$("#rk").value,st=$("#st").value,v=D.rows.filter(r=>(rk=="all"||lvl(r.p)==rk)&&(st=="all"||(st=="B"?isB(r):r.o==st))&&(!q||(r.id+r.m+r.c).toLowerCase().includes(q)));
+$("#cnt").textContent=`${fm(v.length)} matches · showing 150`;
+$("#tb").innerHTML=v.slice(0,150).map(r=>`<tr class="r ${cur==r.id?"sel":""}" data-id="${r.id}"><td><div class="row">${avatar(r.m,30)}<div>${r.m}<br><span class="hint">${ICON[r.c]||""} ${r.c}</span></div></div></td><td>${usd(r.a)}</td><td><b style="color:${COL[lvl(r.p)]}">${r.p}</b></td><td><span class="pill p-${r.o}">${lab[r.o]}</span></td><td class="mono">${r.t.slice(5,16)}</td></tr>`).join("");
+$("#tb").querySelectorAll("tr").forEach(t=>t.onclick=()=>{window.cur=t.dataset.id;draw()});const r=D.rows.find(x=>x.id==cur);if(!r)return;
+$("#det").innerHTML=`<div class="row">${avatar(r.m,52)}<div><b>${r.m}</b><br><span class="hint mono">${r.id} · card ····${r.k}</span></div></div><div style="text-align:center;margin:8px 0">${gauge(r.p)}<br><span class="pill p-${r.o}">${lab[r.o]}</span></div>
+<div class="kv"><span>Amount</span><span>${usd(r.a)}</span></div><div class="kv"><span>Category</span><span>${ICON[r.c]||""} ${r.c}</span></div><div class="kv"><span>Time</span><span>${r.t}</span></div><div class="kv"><span>State</span><span>${r.s}</span></div>
+<div class="kv"><span>Vs card average</span><span>${r.r===null?"new card":r.r+"x"}</span></div><div class="kv"><span>Distance</span><span>${r.d} km</span></div><div class="kv"><span>Actual label</span><span>${r.y?"Fraud":"Legitimate"}</span></div>
+<div style="margin-top:12px"><b>Why flagged</b><div>${chips(r.x)}</div></div>`};
+["q","rk","st"].forEach(i=>$("#"+i).addEventListener("input",draw));draw()};
+
+P.blocked=()=>{const g={};D.rows.filter(isB).forEach(r=>{const c=g[r.k]||(g[r.k]={k:r.k,n:0,sum:0,max:0,rs:{},fraud:0});c.n++;c.sum+=r.a;c.max=Math.max(c.max,r.p);c.fraud+=r.y;r.x.forEach(x=>c.rs[x]=(c.rs[x]||0)+1)});
+const all=Object.values(g).sort((a,b)=>b.max-a.max),S=()=>store.all(),rel=all.filter(c=>S()[c.k]=="R").length;
+V(`<h1>Blocked cards</h1><div class="sub">Blocked transactions grouped by card (last 4 digits). Release or re-block a card; choices are kept in this browser.</div>
+<div class="grid k4"><div class="card"><div class="l">Cards with blocks</div><div class="v">${fm(all.length)}</div></div><div class="card"><div class="l">Still blocked</div><div class="v" id="nb">${all.length-rel}</div></div><div class="card"><div class="l">Released</div><div class="v" id="nr">${rel}</div></div><div class="card"><div class="l">Amount held</div><div class="v">${usd(all.reduce((s,c)=>s+c.sum,0))}</div></div></div>
+<div class="bar" style="margin-top:16px"><input id="q" placeholder="Search card digits"><select id="st"><option value="all">All</option><option value="B">Blocked</option><option value="R">Released</option></select></div><div class="grid tiles" id="tl" style="margin-top:0"></div>`);
+const draw=()=>{const q=$("#q").value,st=$("#st").value,s=S(),v=all.filter(c=>(!q||c.k.includes(q))&&(st=="all"||(s[c.k]=="R"?"R":"B")==st));
+$("#tl").innerHTML=v.slice(0,60).map(c=>{const t=s[c.k]=="R"?"R":"B",top=Object.entries(c.rs).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>e[0]);
+return `<div class="card">${cardImg(c.k,t)}<div class="row" style="margin-top:8px"><b>${c.n} blocked</b><span class="hint">· ${usd(c.sum)} · peak ${c.max}/100</span></div><div>${chips(top)}</div><div class="bar"><button class="btn ${t=="B"?"":"g"}" data-k="${c.k}" data-t="${t=="B"?"R":"B"}">${t=="B"?"Release card":"Block again"}</button></div></div>`}).join("");
+$("#tl").querySelectorAll("button").forEach(b=>b.onclick=()=>{store.set(b.dataset.k,b.dataset.t);const n=all.filter(c=>S()[c.k]=="R").length;$("#nr").textContent=n;$("#nb").textContent=all.length-n;draw()})};
+["q","st"].forEach(i=>$("#"+i).addEventListener("input",draw));draw()};
+
+P.reasons=()=>{const b=D.rows.filter(isB),m=Math.max(1,...Object.keys(REASONS).map(k=>b.filter(r=>r.x.includes(k)).length));
+const rows=Object.keys(REASONS).map(k=>{const s=b.filter(r=>r.x.includes(k));return {k,n:s.length,hit:s.length?s.filter(r=>r.o=="TP").length/s.length:0}}).sort((a,b)=>b.n-a.n);
+V(`<h1>Ban reasons</h1><div class="sub">Signals found on blocked transactions. <b>Hit rate</b> = share of those blocks that were real fraud.</div><div class="card">${rows.map(r=>`<div class="row alert"><div style="font-size:26px;width:38px;text-align:center">${REASONS[r.k][0]}</div><div style="flex:1"><b>${REASONS[r.k][1]}</b> <span class="hint">· ${REASONS[r.k][2]}</span><div class="meter" style="margin-top:6px"><i style="width:${r.n/m*100}%"></i></div></div><div style="text-align:right;min-width:130px"><b>${fm(r.n)}</b> blocked<br><span class="hint">hit rate ${(r.hit*100).toFixed(0)}%</span></div></div>`).join("")}</div>
+<div class="hint" style="margin-top:10px">Reasons are rule-based explanations computed from the transaction, not the model's internal reasoning.</div>`)};
+
+const CATS=Object.keys(ICON),DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const FIELDS=[["amt","Amount ($)","number"],["category","Category","cat"],["hour","Hour (0-23)","number"],["day_of_week","Day of week","day"],["prev_mean_amt","Card's past average ($) - empty = new","number"],["time_since_prev_h","Hours since previous txn","number"],["age","Customer age","number"],["gender","Gender","gen"],["state","State (2 letters)","text"],["city_pop","City population","number"],["lat","Customer lat","number"],["long","Customer long","number"],["merch_lat","Merchant lat","number"],["merch_long","Merchant long","number"]];
+const PRE={night:{amt:900,category:"shopping_net",hour:1,day_of_week:6,prev_mean_amt:60,time_since_prev_h:.2,age:40,gender:"M",state:"NY",city_pop:120000,lat:40.7128,long:-74.006,merch_lat:41,merch_long:-74.5},
+day:{amt:50,category:"grocery_pos",hour:14,day_of_week:2,prev_mean_amt:50,time_since_prev_h:18,age:36,gender:"F",state:"TX",city_pop:85000,lat:32.7767,long:-96.797,merch_lat:32.81,merch_long:-96.82},
+new:{amt:320,category:"misc_net",hour:23,day_of_week:4,prev_mean_amt:"",time_since_prev_h:"",age:29,gender:"F",state:"CA",city_pop:250000,lat:34.0522,long:-118.2437,merch_lat:34.25,merch_long:-118.5}};
+const preset=n=>{for(const k in PRE[n])$("#f_"+k).value=PRE[n][k]};
+P.live=()=>{V(`<h1>Live check</h1><div class="sub">The real model (served by api.py) scores a new transaction.</div><div class="card"><div class="bar"><button class="btn g" onclick="preset('night')">Night, large amount</button><button class="btn g" onclick="preset('day')">Daytime, usual amount</button><button class="btn g" onclick="preset('new')">New card</button></div>
+<div class="f">${FIELDS.map(([k,l,t])=>`<div><label>${l}</label>${t=="cat"?`<select id="f_${k}">${CATS.map(c=>`<option>${c}</option>`).join("")}</select>`:t=="day"?`<select id="f_${k}">${DAYS.map((d,n)=>`<option value="${n}">${d}</option>`).join("")}</select>`:t=="gen"?`<select id="f_${k}"><option>F</option><option>M</option></select>`:`<input id="f_${k}" type="${t}" step="any">`}</div>`).join("")}</div>
+<div class="bar"><button class="btn" onclick="runLive()">Check transaction</button></div><div id="lres"></div></div>`);preset("night")};
+async function runLive(){const n=k=>parseFloat($("#f_"+k).value),o=k=>$("#f_"+k).value===""?null:parseFloat($("#f_"+k).value);
+const body={amt:n("amt"),category:$("#f_category").value,hour:parseInt($("#f_hour").value),day_of_week:parseInt($("#f_day_of_week").value),age:n("age"),gender:$("#f_gender").value,state:$("#f_state").value.toUpperCase(),city_pop:parseInt($("#f_city_pop").value),lat:n("lat"),long:n("long"),merch_lat:n("merch_lat"),merch_long:n("merch_long"),prev_mean_amt:o("prev_mean_amt"),time_since_prev_h:o("time_since_prev_h")};
+try{const r=await fetch("/predict",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+if(!r.ok){$("#lres").innerHTML=`<div class="res p-FP">Input error (${r.status}): check all fields.</div>`;return}
+const j=await r.json(),p=j.risk_score;$("#lres").innerHTML=`<div class="res row">${gauge(p)}<div><b style="font-size:20px">${j.is_fraud?"⛔ Blocked - flagged as fraud":"✅ Approved - low risk"}</b><div class="hint">Probability ${(j.probability*100).toFixed(2)}% · threshold ${j.threshold}</div></div></div>`}
+catch(e){$("#lres").innerHTML=`<div class="res p-FP">Cannot reach the API. Start it with: uvicorn api:app --reload</div>`}}

@@ -301,7 +301,7 @@ if submitted:
         "amt": float(amt),
         "category": category,
         "hour": int(hour),
-        "day_of_week": day_of_week,
+    "day_of_week": DAYS.index(day_of_week),
         "is_weekend": is_weekend,
         "prev_tx_count": clean_prev_tx,
         "prev_mean_amt": clean_prev_mean,
